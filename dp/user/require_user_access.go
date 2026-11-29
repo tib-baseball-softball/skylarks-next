@@ -8,13 +8,17 @@ import (
 
 const UserAccessMiddlewareId = "requireUserAccess"
 
-// RequireUserAccess verifies that the current auth can access a record in a request param. In DiamondPlanner
+// RequireUserReadAccess verifies that the current auth can access a record in a request param. In DiamondPlanner
 // context, that is most commonly used for `users` and means one (or more) of 3 things:
 //
 //   - the user is the auth record itself
 //   - the auth record is an admin of one of the requested user's teams
 //   - the auth record is an admin of one of the requested user's clubs
-func RequireUserAccess(record *core.Record) *hook.Handler[*core.RequestEvent] {
+// 
+// Access is managed via PocketBase API rule.
+// 
+// @todo: only checks ListRule at the moment
+func RequireUserReadAccess(record *core.Record) *hook.Handler[*core.RequestEvent] {
 	return &hook.Handler[*core.RequestEvent]{
 		Id:   UserAccessMiddlewareId,
 		Func: requireUserAccess(record),

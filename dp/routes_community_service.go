@@ -24,7 +24,7 @@ func GetUserCommunityService() func(event *core.RequestEvent) error {
 		userModel := &base.User{}
 		userModel.SetProxyRecord(userRecord)
 
-		requireUserAccess := user.RequireUserAccess(userModel.Record)
+		requireUserAccess := user.RequireUserReadAccess(userModel.Record)
 		if err := requireUserAccess.Func(event); err != nil {
 			return event.ForbiddenError("no access", err)
 		}
