@@ -1,18 +1,25 @@
-import {client} from "#lib/dp/client.svelte.js";
-import type {ParticipationsCreate, ParticipationsResponse} from "#lib/dp/types/pb-types.ts";
-import {Collection} from "#lib/dp/enum/Collection.ts";
+import { client } from "#lib/dp/client.svelte.js";
+import type {
+  ParticipationsCreate,
+  ParticipationsResponse,
+} from "#lib/dp/types/pb-types.ts";
+import { Collection } from "#lib/dp/enum/Collection.ts";
 import { ClientResponseError } from "pocketbase";
 import { toastController } from "#lib/dp/service/ToastController.svelte.js";
 
 export async function sendParticipationData(
-  data: ParticipationsCreate
-): Promise<void> {
+  data: ParticipationsCreate,
+): Promise<ParticipationsResponse | null> {
   try {
+    let res: ParticipationsResponse;
     if (data.id) {
-      await client.collection(Collection.Participations).update(data.id, data);
+      res = await client
+        .collection(Collection.Participations)
+        .update(data.id, data);
     } else {
-      await client.collection(Collection.Participations).create(data);
+      res = await client.collection(Collection.Participations).create(data);
     }
+    return res;
   } catch (error) {
     if (error instanceof ClientResponseError) {
       toastController.trigger({
@@ -23,5 +30,6 @@ export async function sendParticipationData(
     } else {
       toastController.triggerGenericErrorMessage();
     }
+    return null;
   }
 }
