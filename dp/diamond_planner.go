@@ -16,6 +16,7 @@ import (
 	"ganigeorgiev.com/pocketbase/pocketbase/tools/osutils"
 	"git.berlinskylarks.de/tib-baseball/bsm-go"
 	"git.berlinskylarks.de/tib-baseball/skylarks-diamond-planner/dp/base"
+	"git.berlinskylarks.de/tib-baseball/skylarks-diamond-planner/dp/event"
 	"git.berlinskylarks.de/tib-baseball/skylarks-diamond-planner/dp/ical"
 	"git.berlinskylarks.de/tib-baseball/skylarks-diamond-planner/dp/imports"
 	"git.berlinskylarks.de/tib-baseball/skylarks-diamond-planner/dp/push"
@@ -130,29 +131,29 @@ func BindDPHooks(app core.App, client bsm.APIClient, pushService push.PushServic
 		return imports.TriggerLeagueImport(event.App, client, event)
 	})
 
-	app.OnRecordCreateRequest(base.EventsCollection).BindFunc(ValidateEventTimes)
+	app.OnRecordCreateRequest(base.EventsCollection).BindFunc(event.ValidateEventTimes)
 
-	app.OnRecordUpdateRequest(base.EventsCollection).BindFunc(ValidateEventTimes)
+	app.OnRecordUpdateRequest(base.EventsCollection).BindFunc(event.ValidateEventTimes)
 
-	app.OnRecordValidate(base.EventsCollection).BindFunc(ValidateEvent)
+	app.OnRecordValidate(base.EventsCollection).BindFunc(event.ValidateEvent)
 
-	app.OnRecordEnrich(base.EventsCollection).BindFunc(func(event *core.RecordEnrichEvent) error {
-		return AddEventParticipationData(event.App, event)
+	app.OnRecordEnrich(base.EventsCollection).BindFunc(func(e *core.RecordEnrichEvent) error {
+		return event.AddEventParticipationData(e.App, e)
 	})
 
-	app.OnRecordEnrich(base.EventSeriesCollection).BindFunc(AddSeriesState)
+	app.OnRecordEnrich(base.EventSeriesCollection).BindFunc(event.AddSeriesState)
 
 	app.OnRecordEnrich(base.ServiceEntryCollection).BindFunc(HideCommunityServiceAdminFields)
 
 	app.OnRecordCreateRequest(base.EventSeriesCollection).BindFunc(func(e *core.RecordRequestEvent) error {
-		return CreateOrUpdateEventsForSeries(e, CreateEventSeriesMode)
+		return event.CreateOrUpdateEventsForSeries(e, event.CreateEventSeriesMode)
 	})
 
 	app.OnRecordUpdateRequest(base.EventSeriesCollection).BindFunc(func(e *core.RecordRequestEvent) error {
-		return CreateOrUpdateEventsForSeries(e, UpdateEventSeriesMode)
+		return event.CreateOrUpdateEventsForSeries(e, event.UpdateEventSeriesMode)
 	})
 
-	app.OnRecordDelete(base.EventSeriesCollection).BindFunc(DeleteEventsForSeries)
+	app.OnRecordDelete(base.EventSeriesCollection).BindFunc(event.DeleteEventsForSeries)
 
 	app.OnRecordEnrich(base.TeamsCollection).BindFunc(HideTeamSignupKey)
 
@@ -163,7 +164,7 @@ func BindDPHooks(app core.App, client bsm.APIClient, pushService push.PushServic
 	})
 
 	app.OnRecordAfterCreateSuccess(base.EventsCollection).BindFunc(func(e *core.RecordEvent) error {
-		return NotifyNewEvent(e, pushService)
+		return event.NotifyNewEvent(e, pushService)
 	})
 
 	//------------------- Serve static dir -------------------------//
