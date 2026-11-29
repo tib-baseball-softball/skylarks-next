@@ -132,7 +132,7 @@ func NotifyNewEvent(e *core.RecordEvent, ps push.PushService) error {
 		return e.Next()
 	}
 
-	timeLocation, err := LoadAppTimeZone()
+	timeLocation, err := base.LoadAppTimeZone()
 	if err != nil {
 		e.App.Logger().Error("Failed to load app timezone", "error", err, "file", "hooks_event.go")
 		return e.Next()

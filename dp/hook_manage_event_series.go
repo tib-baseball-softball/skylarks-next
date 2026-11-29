@@ -86,7 +86,7 @@ func generateSeriesEvents(app core.App, record *core.Record, mode EventSeriesMod
 	eventSeries := &base.EventSeries{}
 	eventSeries.SetProxyRecord(record)
 
-	location, err := LoadAppTimeZone()
+	location, err := base.LoadAppTimeZone()
 	if err != nil {
 		return nil, err
 	}

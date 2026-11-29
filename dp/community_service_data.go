@@ -74,7 +74,7 @@ func getCommunityServiceDataForUser(app UserServiceApp, authID string, user base
 		Season: season,
 	}
 
-	start, end, err := GetYearStartAndEnd(season)
+	start, end, err := base.GetYearStartAndEnd(season)
 	if err != nil {
 		return serviceData, err
 	}

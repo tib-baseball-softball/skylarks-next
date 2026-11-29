@@ -119,7 +119,7 @@ func handleClubPractices(e *core.RequestEvent) error {
 		return fmt.Errorf("failed to expand: %v", errs)
 	}
 
-	location, err := LoadAppTimeZone()
+	location, err := base.LoadAppTimeZone()
 	if err != nil {
 		ForwardErrorToExternalSystem(err, ctx, nil)
 		return e.InternalServerError("", err)
