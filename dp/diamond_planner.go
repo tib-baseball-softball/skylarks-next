@@ -46,13 +46,14 @@ type BaseDiamondPlanner struct {
 	*pocketbase.PocketBase
 }
 
-func NewDiamondPlanner(client bsm.APIClient, pushService push.PushService) *BaseDiamondPlanner {
+func NewDiamondPlanner(client bsm.APIClient, pushService push.PushService) (*BaseDiamondPlanner, error) {
 	dp := &BaseDiamondPlanner{
 		PocketBase: pocketbase.New(),
 	}
 
-	if os.Getenv("APPLICATION_SECRET") == "" {
-		log.Fatal("APPLICATION_SECRET not set, error loading environment variables")
+	err := ValidateEnvironment(requiredEnvVars, false)
+	if err != nil {
+		return dp, err
 	}
 
 	if osutils.IsProbablyGoRun() {
@@ -99,9 +100,14 @@ func NewDiamondPlanner(client bsm.APIClient, pushService push.PushService) *Base
 		},
 	})
 
-	return dp
+	return dp, nil
 }
 
+// BindDPHooks registers all app Pocketbase extensions:
+//
+// - serves UI from `pb_public`
+// - registers event hooks fro Pocketbase internal operations
+// - registers custom routes and middlewares
 func BindDPHooks(app core.App, client bsm.APIClient, pushService push.PushService) {
 
 	//------------------- Hooks -------------------------//

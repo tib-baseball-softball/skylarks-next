@@ -8,6 +8,7 @@ import (
 	"git.berlinskylarks.de/tib-baseball/bsm-go"
 	"git.berlinskylarks.de/tib-baseball/skylarks-diamond-planner/dp"
 	"git.berlinskylarks.de/tib-baseball/skylarks-diamond-planner/dp/push"
+	"git.berlinskylarks.de/tib-baseball/skylarks-diamond-planner/internal/tib"
 )
 
 const (
@@ -49,7 +50,7 @@ func setupTestApp(t testing.TB) *tests.TestApp {
 
 	// no need to clean up since scenario.Test() will do that for us
 	dp.BindDPHooks(testApp, mockClient, pushService)
-	bindTiBHooks(testApp)
+	tib.BindTiBHooks(testApp)
 
 	return testApp
 }
