@@ -1,4 +1,4 @@
-package dp
+package team
 
 import (
 	"encoding/json"
@@ -6,11 +6,26 @@ import (
 	"net/http"
 	"slices"
 
-	"ganigeorgiev.com/pocketbase/dbx"
 	"ganigeorgiev.com/pocketbase/pocketbase/apis"
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"git.berlinskylarks.de/tib-baseball/skylarks-diamond-planner/dp/base"
 )
+
+// HideTeamSignupKey hides the signup key for a team record if the current user is not an admin.
+func HideTeamSignupKey(e *core.RecordEnrichEvent) error {
+	team := &base.Team{}
+	team.SetProxyRecord(e.Record)
+
+	team.HideSignupKey()
+
+	auth := e.RequestInfo.Auth
+
+	if auth != nil && slices.Contains(team.Admins(), e.RequestInfo.Auth.Id) {
+		team.UnhideSignupKey()
+	}
+
+	return e.Next()
+}
 
 // GetGamesCount returns the number of official league games in the database for a given team and season.
 // Requires a valid auth record that belongs to the team queried.
@@ -46,31 +61,6 @@ func GetGamesCount(app core.App) func(e *core.RequestEvent) error {
 
 		return e.JSON(http.StatusOK, result)
 	}
-}
-
-type SimpleCount struct {
-	Count int `json:"count" db:"count"`
-}
-
-func LoadCount(app core.App, teamID string, season string) (SimpleCount, error) {
-	result := SimpleCount{}
-	err := app.DB().
-		Select("COUNT(events.id) AS count").
-		From("events").
-		Where(dbx.NewExp("bsm_id != 0")).
-		AndWhere(dbx.NewExp("team = {:team}", dbx.Params{"team": teamID})).
-		AndWhere(dbx.NewExp("strftime('%Y', events.starttime) = {:season}", dbx.Params{"season": season})).
-		One(&result)
-
-	if err != nil {
-		return result, err
-	}
-	return result, nil
-}
-
-type JoinTeamPayload struct {
-	UserID    string `json:"userID"`
-	SignupKey string `json:"signupKey"`
 }
 
 func JoinTeam(app core.App) func(e *core.RequestEvent) error {

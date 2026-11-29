@@ -20,6 +20,7 @@ import (
 	"git.berlinskylarks.de/tib-baseball/skylarks-diamond-planner/dp/ical"
 	"git.berlinskylarks.de/tib-baseball/skylarks-diamond-planner/dp/imports"
 	"git.berlinskylarks.de/tib-baseball/skylarks-diamond-planner/dp/push"
+	"git.berlinskylarks.de/tib-baseball/skylarks-diamond-planner/dp/team"
 	"git.berlinskylarks.de/tib-baseball/skylarks-diamond-planner/dp/tools/store"
 	"git.berlinskylarks.de/tib-baseball/skylarks-diamond-planner/dp/user"
 	"github.com/SherClockHolmes/webpush-go"
@@ -155,7 +156,7 @@ func BindDPHooks(app core.App, client bsm.APIClient, pushService push.PushServic
 
 	app.OnRecordDelete(base.EventSeriesCollection).BindFunc(event.DeleteEventsForSeries)
 
-	app.OnRecordEnrich(base.TeamsCollection).BindFunc(HideTeamSignupKey)
+	app.OnRecordEnrich(base.TeamsCollection).BindFunc(team.HideTeamSignupKey)
 
 	//------------------- Hooks - Web Push -------------------------//
 
@@ -233,8 +234,8 @@ func BindDPHooks(app core.App, client bsm.APIClient, pushService push.PushServic
 		teamsGroup.Bind(apis.RequireAuth())
 		individualTeamGroup := teamsGroup.Group("/{team}")
 
-		individualTeamGroup.GET("/gamecount", GetGamesCount(app))
-		individualTeamGroup.POST("/join", JoinTeam(app))
+		individualTeamGroup.GET("/gamecount", team.GetGamesCount(app))
+		individualTeamGroup.POST("/join", team.JoinTeam(app))
 
 		return se.Next()
 	})
