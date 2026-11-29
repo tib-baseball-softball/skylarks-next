@@ -57,9 +57,13 @@ func addParticipationsByType(app core.App, event *base.Event) error {
 		return fmt.Errorf("failed to expand: %v", errs)
 	}
 
-	unspecifiedUsers, err := getUserDTOsWithoutParticipations(app, event.Id, event.Team())
+	var possibleTeams []string
+	possibleTeams = append(possibleTeams, event.Team())
+	possibleTeams = append(possibleTeams, event.AdditionalTeams()...)
+
+	unspecifiedUsers, err := getUserDTOsWithoutParticipations(app, event.Id, possibleTeams)
 	if err != nil {
-		app.Logger().Error("EnrichParticipationData error", "error", err, "event", event, "team", event.Team())
+		app.Logger().Error("Could not get ghost participations for event", "error", err, "event", event, "teams", possibleTeams)
 	}
 
 	participationsByType := base.ParticipationsByType{
@@ -108,20 +112,41 @@ func addUserParticipation(app core.App, user *core.Record, event *base.Event) er
 	return nil
 }
 
-func getUserDTOsWithoutParticipations(app core.App, eventID string, teamID string) ([]base.UserParticipationDTO, error) {
+func getUserDTOsWithoutParticipations(app core.App, eventID string, teamIDs []string) ([]base.UserParticipationDTO, error) {
 	participationDTOS := []base.UserParticipationDTO{}
 
+	var teamFilters []dbx.Expression
+
+	for i, teamID := range teamIDs {
+		teamFilters = append(
+			teamFilters,
+			dbx.Exists(
+				dbx.NewExp(fmt.Sprintf(
+					"SELECT 1 FROM json_each(users.teams) WHERE value = {:team%d}", i),
+					dbx.Params{fmt.Sprintf("team%d", i): teamID},
+				),
+			),
+		)
+	}
+
 	err := app.DB().
-		NewQuery(`
-			SELECT id, first_name, last_name, display_name
-			FROM users
-			WHERE EXISTS (SELECT 1 FROM json_each(users.teams) WHERE value = {:teamID})
-			AND (SELECT id FROM participations WHERE event = {:eventID} AND user = users.id) IS NULL`).
-		Bind(dbx.Params{"eventID": eventID, "teamID": teamID}).
+		Select(
+			"id",
+			"first_name",
+			"last_name",
+			"display_name",
+		).
+		From(base.UserCollection).
+		Where(
+			dbx.And(
+				dbx.Or(teamFilters...),
+				dbx.NewExp("(SELECT id FROM participations WHERE event = {:eventID} AND user = users.id) IS NULL", dbx.Params{"eventID": eventID}),
+			),
+		).
 		All(&participationDTOS)
 
 	if err != nil {
-		app.Logger().Error("getUserDTOsWithoutParticipations error", "error", err, "eventID", eventID)
+		// logging at call site
 		return nil, err
 	}
 	return participationDTOS, nil
