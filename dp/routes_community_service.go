@@ -8,6 +8,7 @@ import (
 
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"git.berlinskylarks.de/tib-baseball/skylarks-diamond-planner/dp/base"
+	"git.berlinskylarks.de/tib-baseball/skylarks-diamond-planner/dp/user"
 )
 
 func GetUserCommunityService() func(event *core.RequestEvent) error {
@@ -20,10 +21,10 @@ func GetUserCommunityService() func(event *core.RequestEvent) error {
 		if err != nil {
 			return event.NotFoundError("invalid user provided", err)
 		}
-		user := &base.User{}
-		user.SetProxyRecord(userRecord)
+		userModel := &base.User{}
+		userModel.SetProxyRecord(userRecord)
 
-		requireUserAccess := RequireUserAccess(user.Record)
+		requireUserAccess := user.RequireUserAccess(userModel.Record)
 		if err := requireUserAccess.Func(event); err != nil {
 			return event.ForbiddenError("no access", err)
 		}
@@ -41,18 +42,18 @@ func GetUserCommunityService() func(event *core.RequestEvent) error {
 		}
 
 		var readableClubs []base.Club
-		clubRecords, err := event.App.FindRecordsByIds(base.ClubsCollection, user.Clubs())
+		clubRecords, err := event.App.FindRecordsByIds(base.ClubsCollection, userModel.Clubs())
 		for _, clubRecord := range clubRecords {
 			club := base.Club{}
 			club.SetProxyRecord(clubRecord)
-			if slices.Contains(club.Admins(), authUser.Id) || authUser.Id == user.Id {
+			if slices.Contains(club.Admins(), authUser.Id) || authUser.Id == userModel.Id {
 				readableClubs = append(readableClubs, club)
 			} else {
-				event.App.Logger().Debug("user does not have access to club", "clubID", clubRecord.Id, "user", user.Id)
+				event.App.Logger().Debug("user does not have access to club", "clubID", clubRecord.Id, "user", userModel.Id)
 			}
 		}
 
-		serviceData, err := getCommunityServiceDataForUser(event.App, event.Auth.Id, *user, season, readableClubs)
+		serviceData, err := getCommunityServiceDataForUser(event.App, event.Auth.Id, *userModel, season, readableClubs)
 		if err != nil {
 			return event.InternalServerError("", err)
 		}

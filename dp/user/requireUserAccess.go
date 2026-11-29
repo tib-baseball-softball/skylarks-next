@@ -1,4 +1,4 @@
-package dp
+package user
 
 import (
 	"ganigeorgiev.com/pocketbase/pocketbase/apis"

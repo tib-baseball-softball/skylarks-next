@@ -1,4 +1,4 @@
-package dp
+package user
 
 import (
 	validation "ganigeorgiev.com/pocketbase/ozzo-validation/v4"

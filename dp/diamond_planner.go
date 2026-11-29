@@ -20,6 +20,7 @@ import (
 	"git.berlinskylarks.de/tib-baseball/skylarks-diamond-planner/dp/imports"
 	"git.berlinskylarks.de/tib-baseball/skylarks-diamond-planner/dp/push"
 	"git.berlinskylarks.de/tib-baseball/skylarks-diamond-planner/dp/tools/store"
+	"git.berlinskylarks.de/tib-baseball/skylarks-diamond-planner/dp/user"
 	"github.com/SherClockHolmes/webpush-go"
 	"github.com/getsentry/sentry-go"
 	sentryhttp "github.com/getsentry/sentry-go/http"
@@ -103,7 +104,7 @@ func BindDPHooks(app core.App, client bsm.APIClient, pushService push.PushServic
 	//------------------- Hooks -------------------------//
 
 	app.OnRecordAuthRequest(base.UserCollection).BindFunc(func(e *core.RecordAuthRequestEvent) error {
-		err := SetLastLogin(e.App, e.Record)
+		err := user.SetLastLogin(e.App, e.Record)
 		if err != nil {
 			app.Logger().Error(
 				"Error upon setting auth record last login field",
@@ -113,17 +114,17 @@ func BindDPHooks(app core.App, client bsm.APIClient, pushService push.PushServic
 		return e.Next()
 	})
 
-	app.OnRecordAuthWithOAuth2Request(base.UserCollection).BindFunc(OAuthUpdateUserData)
+	app.OnRecordAuthWithOAuth2Request(base.UserCollection).BindFunc(user.OAuthUpdateUserData)
 
-	app.OnRecordCreateRequest(base.UserCollection).BindFunc(ValidateSignupKey)
+	app.OnRecordCreateRequest(base.UserCollection).BindFunc(user.ValidateSignupKey)
 
 	app.OnRecordAfterCreateSuccess(base.UserCollection).BindFunc(func(e *core.RecordEvent) error {
-		return NotifyAdminsUserCreation(e, pushService)
+		return user.NotifyAdminsUserCreation(e, pushService)
 	})
 
-	app.OnRecordEnrich(base.UserCollection).BindFunc(AddUserICalLink)
+	app.OnRecordEnrich(base.UserCollection).BindFunc(ical.AddUserICalLink)
 
-	app.OnRecordUpdateExecute(base.UserCollection).BindFunc(SetDisplayName)
+	app.OnRecordUpdateExecute(base.UserCollection).BindFunc(user.SetDisplayName)
 
 	app.OnRecordsListRequest(base.LeagueGroupsCollection).BindFunc(func(event *core.RecordsListRequestEvent) error {
 		return imports.TriggerLeagueImport(event.App, client, event)
@@ -203,7 +204,7 @@ func BindDPHooks(app core.App, client bsm.APIClient, pushService push.PushServic
 
 	app.OnServe().BindFunc(func(se *core.ServeEvent) error {
 		se.Router.GET("/api/stats/{user}",
-			GetUserStats()).
+			user.GetUserStats()).
 			Bind(apis.RequireAuth())
 
 		return se.Next()

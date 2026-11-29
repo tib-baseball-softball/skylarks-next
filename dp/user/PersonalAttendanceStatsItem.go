@@ -1,4 +1,4 @@
-package dp
+package user
 
 import "git.berlinskylarks.de/tib-baseball/skylarks-diamond-planner/dp/base"
 

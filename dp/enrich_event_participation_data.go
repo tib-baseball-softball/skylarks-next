@@ -8,6 +8,7 @@ import (
 	"ganigeorgiev.com/pocketbase/dbx"
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"git.berlinskylarks.de/tib-baseball/skylarks-diamond-planner/dp/base"
+	"git.berlinskylarks.de/tib-baseball/skylarks-diamond-planner/dp/user"
 )
 
 func AddEventParticipationData(app core.App, event *core.RecordEnrichEvent) error {
@@ -69,16 +70,16 @@ func addParticipationsByType(app core.App, event *base.Event) error {
 	}
 
 	for _, participation := range participations {
-		state, err := ParseParticipationType(participation.GetString("state"))
+		state, err := user.ParseParticipationType(participation.GetString("state"))
 		if err != nil {
 			return err
 		}
 		switch state {
-		case In:
+		case user.In:
 			participationsByType.In = append(participationsByType.In, participation)
-		case Out:
+		case user.Out:
 			participationsByType.Out = append(participationsByType.Out, participation)
-		case Maybe:
+		case user.Maybe:
 			participationsByType.Maybe = append(participationsByType.Maybe, participation)
 		}
 	}
@@ -94,7 +95,7 @@ func addUserParticipation(app core.App, user *core.Record, event *base.Event) er
 		dbx.Params{"userID": user.Id, "eventID": event.Id},
 	)
 	if err != nil && errors.Is(err, sql.ErrNoRows) {
-		// not found - that is perfectly valid, user has not 
+		// not found - that is perfectly valid, user has not
 		// participated in this event yet, so set to null in JSON
 		event.SetUserParticipation(nil)
 		return nil

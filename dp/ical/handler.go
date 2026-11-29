@@ -54,3 +54,25 @@ func GetUserCalendar(app core.App) func(e *core.RequestEvent) error {
 		return e.Blob(http.StatusOK, "text/calendar", []byte(calendar))
 	}
 }
+
+// AddUserICalLink adds the user's custom iCal link to the JSON response.
+func AddUserICalLink(e *core.RecordEnrichEvent) error {
+	user := &base.User{}
+	user.SetProxyRecord(e.Record)
+
+	auth := e.RequestInfo.Auth
+
+	if auth == nil || e.Record == nil {
+		return e.Next()
+	}
+
+	if auth.Id == user.Id {
+		user.WithCustomData(true)
+
+		appSecret := os.Getenv("APPLICATION_SECRET")
+		hash := hash.GetSHA3Hash(user.Id + appSecret)
+		user.SetICalLink(e.App.Settings().Meta.AppURL + "/api/dp/ical/" + user.Id + "/" + hash + "/calendar.ics")
+	}
+
+	return e.Next()
+}

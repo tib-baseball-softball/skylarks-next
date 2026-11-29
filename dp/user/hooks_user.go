@@ -1,10 +1,9 @@
-package dp
+package user
 
 import (
 	"context"
 	"fmt"
 	"net/mail"
-	"os"
 	"time"
 
 	"ganigeorgiev.com/pocketbase/dbx"
@@ -13,7 +12,6 @@ import (
 	"ganigeorgiev.com/pocketbase/pocketbase/tools/template"
 	"git.berlinskylarks.de/tib-baseball/skylarks-diamond-planner/dp/base"
 	"git.berlinskylarks.de/tib-baseball/skylarks-diamond-planner/dp/push"
-	"git.berlinskylarks.de/tib-baseball/skylarks-diamond-planner/dp/tools/hash"
 	"github.com/spf13/cast"
 )
 
@@ -187,28 +185,6 @@ func SetDisplayName(e *core.RecordEvent) error {
 
 	if user.DisplayName() == "" {
 		user.SetDisplayName(user.FirstName() + " " + fmt.Sprintf("%.*s", 1, user.LastName()) + ".")
-	}
-
-	return e.Next()
-}
-
-// AddUserICalLink adds the user's custom iCal link to the JSON response.
-func AddUserICalLink(e *core.RecordEnrichEvent) error {
-	user := &base.User{}
-	user.SetProxyRecord(e.Record)
-
-	auth := e.RequestInfo.Auth
-
-	if auth == nil || e.Record == nil {
-		return e.Next()
-	}
-
-	if auth.Id == user.Id {
-		user.WithCustomData(true)
-
-		appSecret := os.Getenv("APPLICATION_SECRET")
-		hash := hash.GetSHA3Hash(user.Id + appSecret)
-		user.SetICalLink(e.App.Settings().Meta.AppURL + "/api/dp/ical/" + user.Id + "/" + hash + "/calendar.ics")
 	}
 
 	return e.Next()
