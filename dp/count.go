@@ -37,8 +37,8 @@ func GetEventCounts(app core.App, user *core.Record, season string, team string,
 			// That should not happen in normal usage, but catch this edge case nonetheless.
 			// The result of the function should be zero events,
 			// since a user without teams does not have any events they could possibly attend.
-			// So: add impossible restriction.
-			query.AndWhere(dbx.NewExp("events.team = {:team}", dbx.Params{"team": "TOTALLY_NONEXISTENT_TEAM"}))
+			// So: add an impossible restriction to ensure that.
+			query.AndWhere(dbx.NewExp("1 = 0"))
 		}
 	}
 
