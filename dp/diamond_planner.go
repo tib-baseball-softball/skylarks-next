@@ -162,7 +162,7 @@ func BindDPHooks(app core.App, client bsm.APIClient, pushService push.PushServic
 	//------------------- Hooks - Web Push -------------------------//
 
 	app.OnRecordAfterCreateSuccess(base.AnnouncementsCollection).BindFunc(func(e *core.RecordEvent) error {
-		return NotifyNewAnnouncement(e, pushService)
+		return club.NotifyNewAnnouncement(e, pushService)
 	})
 
 	app.OnRecordAfterCreateSuccess(base.EventsCollection).BindFunc(func(e *core.RecordEvent) error {

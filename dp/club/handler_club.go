@@ -1,4 +1,4 @@
-package dp
+package club
 
 import (
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
