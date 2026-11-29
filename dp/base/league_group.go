@@ -63,3 +63,7 @@ func (lg *LeagueGroup) Clubs() []string {
 func (lg *LeagueGroup) SetClubs(clubs []string) {
 	lg.Set("clubs", clubs)
 }
+
+func (lg *LeagueGroup) AddClub(club string) {
+    lg.Set("clubs+", club)
+}

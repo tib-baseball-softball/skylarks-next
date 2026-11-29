@@ -110,6 +110,5 @@ func setLeagueGroupRecordValues(record *core.Record, leagueGroup bsm.LeagueGroup
 	lg.SetSeason(leagueGroup.Season)
 	lg.SetName(leagueGroup.Name)
 	lg.SetAcronym(leagueGroup.Acronym)
-	// Use the raw record API for array append operations
-	record.Set("clubs+", club.Id)
+	lg.AddClub(club.Id)
 }
