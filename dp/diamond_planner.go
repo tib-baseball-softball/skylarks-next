@@ -16,6 +16,7 @@ import (
 	"ganigeorgiev.com/pocketbase/pocketbase/tools/osutils"
 	"git.berlinskylarks.de/tib-baseball/bsm-go"
 	"git.berlinskylarks.de/tib-baseball/skylarks-diamond-planner/dp/base"
+	"git.berlinskylarks.de/tib-baseball/skylarks-diamond-planner/dp/ical"
 	"git.berlinskylarks.de/tib-baseball/skylarks-diamond-planner/dp/imports"
 	"git.berlinskylarks.de/tib-baseball/skylarks-diamond-planner/dp/push"
 	"git.berlinskylarks.de/tib-baseball/skylarks-diamond-planner/dp/tools/store"
@@ -219,7 +220,7 @@ func BindDPHooks(app core.App, client bsm.APIClient, pushService push.PushServic
 	app.OnServe().BindFunc(func(se *core.ServeEvent) error {
 		icalGroup := se.Router.Group("/api/dp/ical")
 
-		icalGroup.GET("/{user}/{hash}/calendar.ics", getUserCalendar(se.App))
+		icalGroup.GET("/{user}/{hash}/calendar.ics", ical.GetUserCalendar(se.App))
 
 		return se.Next()
 	})

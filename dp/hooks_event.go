@@ -166,7 +166,7 @@ func NotifyNewEvent(e *core.RecordEvent, ps push.PushService) error {
 				},
 			},
 			Data: map[string]any{
-				"navigate": RouteEventDetail(event.Id),
+				"navigate": base.RouteEventDetail(event.Id),
 			},
 		}
 		err := ps.SendPushMessage(msg, new(sub.ToWebPushSubscription()))

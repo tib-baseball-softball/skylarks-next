@@ -1,17 +1,26 @@
 package base
 
 import (
+	"fmt"
+
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"git.berlinskylarks.de/tib-baseball/skylarks-diamond-planner/dp/tools/store"
 	"github.com/getsentry/sentry-go"
-	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
+
+type NotAuthorizedError struct {
+	Message string
+}
+
+func (e *NotAuthorizedError) Error() string {
+	return fmt.Sprintf("%s", e.Message)
+}
 
 type LogicError struct {
 	Message string
 }
 
 var _ error = *new(LogicError)
-
 
 func (e LogicError) Error() string {
 	return e.Message

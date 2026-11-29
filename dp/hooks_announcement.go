@@ -83,7 +83,7 @@ func PushTeamOrClubAnnouncement(app core.App, coll string, announcement *base.An
 				},
 			},
 			Data: map[string]any{
-				"navigate": RouteAnnouncementDetail(announcement.Id),
+				"navigate": base.RouteAnnouncementDetail(announcement.Id),
 			},
 		}
 		err := ps.SendPushMessage(msg, new(sub.ToWebPushSubscription()))
