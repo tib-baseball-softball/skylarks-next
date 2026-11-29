@@ -87,7 +87,7 @@ func HandleClubPractices() func(e *core.RequestEvent) error {
 
 func handleClubPractices(e *core.RequestEvent) error {
 	club, ok := e.Get(EventStoreKeyClub).(base.Club)
-	ctx := &ErrorContext{
+	ctx := &base.ErrorContext{
 		Key: "local",
 		Values: map[string]any{
 			"clubID":   club.Id,
@@ -96,7 +96,7 @@ func handleClubPractices(e *core.RequestEvent) error {
 	}
 	if !ok {
 		err := fmt.Errorf("Club not properly set in request context")
-		ForwardErrorToExternalSystem(err, ctx, nil)
+		base.ForwardErrorToExternalSystem(err, ctx, nil)
 		return e.InternalServerError("", err)
 	}
 
@@ -111,7 +111,7 @@ func handleClubPractices(e *core.RequestEvent) error {
 		},
 	)
 	if err != nil {
-		ForwardErrorToExternalSystem(err, ctx, nil)
+		base.ForwardErrorToExternalSystem(err, ctx, nil)
 		return e.InternalServerError("", err)
 	}
 	errs := e.App.ExpandRecords(seriesRecords, []string{"location"}, nil)
@@ -121,7 +121,7 @@ func handleClubPractices(e *core.RequestEvent) error {
 
 	location, err := base.LoadAppTimeZone()
 	if err != nil {
-		ForwardErrorToExternalSystem(err, ctx, nil)
+		base.ForwardErrorToExternalSystem(err, ctx, nil)
 		return e.InternalServerError("", err)
 	}
 

@@ -1,4 +1,4 @@
-package dp
+package base
 
 import (
 	"git.berlinskylarks.de/tib-baseball/skylarks-diamond-planner/dp/tools/store"
@@ -9,6 +9,9 @@ import (
 type LogicError struct {
 	Message string
 }
+
+var _ error = *new(LogicError)
+
 
 func (e LogicError) Error() string {
 	return e.Message

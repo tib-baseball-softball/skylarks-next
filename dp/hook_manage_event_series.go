@@ -105,7 +105,7 @@ func generateSeriesEvents(app core.App, record *core.Record, mode EventSeriesMod
 		return nil, err
 	}
 
-	errorContext := &ErrorContext{
+	errorContext := &base.ErrorContext{
 		Key: "local",
 		Values: map[string]any{
 			"seriesID":   eventSeries.Id,
@@ -118,14 +118,14 @@ func generateSeriesEvents(app core.App, record *core.Record, mode EventSeriesMod
 	if mode == UpdateEventSeriesMode {
 		existingEvents, err = base.FindEventRecordsForSeries(app, eventSeries)
 		if err != nil {
-			LogErrorInternalExternal(app, err, errorContext, nil)
+			base.LogErrorInternalExternal(app, err, errorContext, nil)
 			return nil, err
 		}
 	}
 
 	eventLinkedList, err := base.CreateEventSeriesLinkedListFromSlice(existingEvents)
 	if err != nil {
-		LogErrorInternalExternal(app, err, errorContext, nil)
+		base.LogErrorInternalExternal(app, err, errorContext, nil)
 		return nil, err
 	}
 
@@ -173,7 +173,7 @@ func generateSeriesEvents(app core.App, record *core.Record, mode EventSeriesMod
 			if !ok {
 				// this really should not happen, but better be safe than sorry
 				err = fmt.Errorf("data corrupted: event %v is not an Event pointer", element.Value)
-				LogErrorInternalExternal(app, err, errorContext, nil)
+				base.LogErrorInternalExternal(app, err, errorContext, nil)
 				return nil, err
 			}
 
@@ -226,7 +226,7 @@ func generateSeriesEvents(app core.App, record *core.Record, mode EventSeriesMod
 	}
 	events, err = base.EventSeriesLinkedListToSlice(eventLinkedList)
 	if err != nil {
-		LogErrorInternalExternal(app, err, errorContext, nil)
+		base.LogErrorInternalExternal(app, err, errorContext, nil)
 	}
 	eventLinkedList = nil // explicit pointer reset after use
 

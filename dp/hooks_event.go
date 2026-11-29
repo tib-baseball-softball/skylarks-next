@@ -49,25 +49,25 @@ func ValidateEvent(e *core.RecordEvent) error {
 	additionalTeams := event.AdditionalTeams()
 
 	if eventClubID == "" && eventTeamID == "" {
-		err := LogicError{"An event needs to have either a club or a primary team set"}
+		err := base.LogicError{Message: "An event needs to have either a club or a primary team set"}
 		e.App.Logger().Error("event failed validation", "err", err, "event", event)
 		return err
 	}
 
 	if eventClubID != "" && (eventTeamID != "" || event.HasAdditionalTeams()) {
-		err := LogicError{"An event cannot both be club-wide and team-scoped"}
+		err := base.LogicError{Message: "An event cannot both be club-wide and team-scoped"}
 		e.App.Logger().Error("event failed validation", "err", err, "event", event)
 		return err
 	}
 
 	if eventTeamID == "" && event.HasAdditionalTeams() {
-		err := LogicError{"An event cannot have additional teams without a primary team"}
+		err := base.LogicError{Message: "An event cannot have additional teams without a primary team"}
 		e.App.Logger().Error("event failed validation", "err", err, "event", event)
 		return err
 	}
 
 	if slices.Contains(additionalTeams, eventTeamID) {
-		err := LogicError{"Cannot assign a team to an event both as primary and additional team"}
+		err := base.LogicError{Message: "Cannot assign a team to an event both as primary and additional team"}
 		e.App.Logger().Error("event failed validation", "err", err, "event", event)
 		return err
 	}
@@ -94,7 +94,7 @@ func ValidateEvent(e *core.RecordEvent) error {
 		team.SetProxyRecord(record)
 
 		if primaryTeam.Club() != team.Club() {
-			err := LogicError{"Additional teams must belong to the same club as the primary team"}
+			err := base.LogicError{Message: "Additional teams must belong to the same club as the primary team"}
 			e.App.Logger().Error("event failed validation", "err", err, "event", event)
 			return err
 		}

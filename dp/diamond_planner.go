@@ -16,6 +16,7 @@ import (
 	"ganigeorgiev.com/pocketbase/pocketbase/tools/osutils"
 	"git.berlinskylarks.de/tib-baseball/bsm-go"
 	"git.berlinskylarks.de/tib-baseball/skylarks-diamond-planner/dp/base"
+	"git.berlinskylarks.de/tib-baseball/skylarks-diamond-planner/dp/imports"
 	"git.berlinskylarks.de/tib-baseball/skylarks-diamond-planner/dp/push"
 	"git.berlinskylarks.de/tib-baseball/skylarks-diamond-planner/dp/tools/store"
 	"github.com/SherClockHolmes/webpush-go"
@@ -67,7 +68,7 @@ func NewDiamondPlanner(client bsm.APIClient, pushService push.PushService) *Base
 		Use: "import:games",
 		Run: func(cmd *cobra.Command, args []string) {
 			// app is a pointer here because commands only work after app.Start()
-			gamesImportService := GameImportService{App: *dp}
+			gamesImportService := imports.GameImportService{App: *dp}
 			gamesImportService.ImportGames()
 		},
 	})
@@ -75,7 +76,7 @@ func NewDiamondPlanner(client bsm.APIClient, pushService push.PushService) *Base
 	dp.RootCmd.AddCommand(&cobra.Command{
 		Use: "import:leagues",
 		Run: func(cmd *cobra.Command, args []string) {
-			err := ImportLeagueGroups(dp, client, nil, nil)
+			err := imports.ImportLeagueGroups(dp, client, nil, nil)
 			if err != nil {
 				log.Print("Error while running LeagueGroupImport: " + err.Error())
 			}
@@ -124,7 +125,7 @@ func BindDPHooks(app core.App, client bsm.APIClient, pushService push.PushServic
 	app.OnRecordUpdateExecute(base.UserCollection).BindFunc(SetDisplayName)
 
 	app.OnRecordsListRequest(base.LeagueGroupsCollection).BindFunc(func(event *core.RecordsListRequestEvent) error {
-		return TriggerLeagueImport(event.App, client, event)
+		return imports.TriggerLeagueImport(event.App, client, event)
 	})
 
 	app.OnRecordCreateRequest(base.EventsCollection).BindFunc(ValidateEventTimes)
@@ -194,7 +195,7 @@ func BindDPHooks(app core.App, client bsm.APIClient, pushService push.PushServic
 	})
 
 	app.OnServe().BindFunc(func(se *core.ServeEvent) error {
-		se.Router.POST("/api/import/{club}/leagues", StartLeagueGroupsImport(app, client))
+		se.Router.POST("/api/import/{club}/leagues", imports.StartLeagueGroupsImport(app, client))
 
 		return se.Next()
 	})
@@ -259,14 +260,14 @@ func BindDPHooks(app core.App, client bsm.APIClient, pushService push.PushServic
 
 	if os.Getenv("APPLICATION_CONTEXT") != "Development" {
 		app.Cron().MustAdd("LeagueGroupImport", "0 * * * *", func() {
-			err := ImportLeagueGroups(app, client, nil, nil)
+			err := imports.ImportLeagueGroups(app, client, nil, nil)
 			if err != nil {
 				app.Logger().Error("Error while running cronjob LeagueGroupImport: " + err.Error())
 			}
 		})
 
 		app.Cron().MustAdd("GamesImport", "0 * * * *", func() {
-			gamesImportService := GameImportService{App: app}
+			gamesImportService := imports.GameImportService{App: app}
 			gamesImportService.ImportGames()
 		})
 	}

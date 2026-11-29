@@ -1,12 +1,13 @@
-package dp
+package imports
 
 import (
 	"net/http"
 	"slices"
+	"strconv"
 
-	"git.berlinskylarks.de/tib-baseball/bsm-go"
 	"ganigeorgiev.com/pocketbase/pocketbase/apis"
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
+	"git.berlinskylarks.de/tib-baseball/bsm-go"
 )
 
 // StartLeagueGroupsImport runs import cron for league groups exactly once for one specific club.
@@ -38,4 +39,27 @@ func StartLeagueGroupsImport(app core.App, client bsm.APIClient) func(event *cor
 		}
 		return event.JSON(http.StatusOK, response)
 	}
+}
+
+// TriggerLeagueImport called on every league group listing if the result is empty and special query parameters `season`
+// and `club` are sent, an import is automatically triggered.
+func TriggerLeagueImport(app core.App, client bsm.APIClient, event *core.RecordsListRequestEvent) error {
+	s := event.Request.URL.Query().Get("season")
+	club := event.Request.URL.Query().Get("club")
+
+	if len(event.Records) != 0 || s == "" || club == "" {
+		return event.Next()
+	}
+
+	season, err := strconv.Atoi(s)
+	if err != nil {
+		return err
+	}
+
+	err = ImportLeagueGroups(app, client, &club, &season)
+	if err != nil {
+		return apis.NewInternalServerError("league import failed", err)
+	}
+
+	return event.Next()
 }

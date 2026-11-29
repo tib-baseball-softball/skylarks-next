@@ -1,4 +1,4 @@
-package dp
+package imports
 
 import (
 	"encoding/json"
@@ -57,7 +57,7 @@ func (s GameImportService) ImportGames() {
 			team := &base.Team{}
 			team.SetProxyRecord(teamRecord)
 
-			errorContext := &ErrorContext{
+			errorContext := &base.ErrorContext{
 				Key: "local",
 				Values: map[string]any{
 					"teamID": team.Id,
@@ -70,7 +70,7 @@ func (s GameImportService) ImportGames() {
 			leagueGroupRecord, err := s.App.FindFirstRecordByData(bsm.LeagueGroupsCollection, "bsm_id", team.BSMLeagueGroup())
 			if err != nil {
 				s.App.Logger().Error("Error fetching League Group record: ", "error", err)
-				ForwardErrorToExternalSystem(err, errorContext, nil)
+				base.ForwardErrorToExternalSystem(err, errorContext, nil)
 				return
 			}
 			leagueGroup := &base.LeagueGroup{}
@@ -89,7 +89,7 @@ func (s GameImportService) ImportGames() {
 			clubRecord := team.ExpandedOne(expandField)
 			if clubRecord == nil {
 				s.App.Logger().Error("Could not load club data for API key")
-				ForwardErrorToExternalSystem(err, errorContext, nil)
+				base.ForwardErrorToExternalSystem(err, errorContext, nil)
 				return
 			}
 			club := &base.Club{}
@@ -109,7 +109,7 @@ func (s GameImportService) ImportGames() {
 			)
 			if err != nil {
 				s.App.Logger().Error("Could not fetch Matches for leagueGroup", "error", err, "team", team)
-				ForwardErrorToExternalSystem(err, errorContext, nil)
+				base.ForwardErrorToExternalSystem(err, errorContext, nil)
 				return
 			}
 
@@ -141,7 +141,7 @@ func (s GameImportService) fetchMatchesForLeagueGroup(league string, apiKey stri
 
 func (s GameImportService) createOrUpdateEvents(matches []bsm.Match, team *base.Team) {
 	for _, match := range matches {
-		errorContext := &ErrorContext{
+		errorContext := &base.ErrorContext{
 			Key: "local",
 			Values: map[string]any{
 				"match":       match.ID,
@@ -157,7 +157,7 @@ func (s GameImportService) createOrUpdateEvents(matches []bsm.Match, team *base.
 		location, err := s.createOrUpdateField(team, match.Field)
 		if err != nil {
 			s.App.Logger().Error("Error creating or updating location: ", "error", err)
-			ForwardErrorToExternalSystem(err, errorContext, nil)
+			base.ForwardErrorToExternalSystem(err, errorContext, nil)
 		}
 
 		// if not found, it throws an error, so create new record
@@ -165,7 +165,7 @@ func (s GameImportService) createOrUpdateEvents(matches []bsm.Match, team *base.
 			collection, err := s.App.FindCollectionByNameOrId(base.EventsCollection)
 			if err != nil {
 				s.App.Logger().Error("Error fetching event collection: ", "error", err)
-				ForwardErrorToExternalSystem(err, errorContext, nil)
+				base.ForwardErrorToExternalSystem(err, errorContext, nil)
 				continue
 			}
 
@@ -173,21 +173,21 @@ func (s GameImportService) createOrUpdateEvents(matches []bsm.Match, team *base.
 		}
 		if record == nil {
 			s.App.Logger().Error("event record was unexpectedly nil: ", "error", err, "match", match)
-			ForwardErrorToExternalSystem(err, errorContext, nil)
+			base.ForwardErrorToExternalSystem(err, errorContext, nil)
 			continue
 		}
 		// no error - update existing record
 		err = s.setEventRecordValues(record, match, team.Id, location)
 		if err != nil {
 			s.App.Logger().Error("Error setting event record: ", "error", err)
-			ForwardErrorToExternalSystem(err, errorContext, nil)
+			base.ForwardErrorToExternalSystem(err, errorContext, nil)
 			continue
 		}
 
 		s.App.Logger().Debug("Record data immediately before persist call", "record", record)
 		if err := s.App.Save(record); err != nil {
 			s.App.Logger().Error("Persisting event record failed", "error", err, "record", record, "teamID", team.Id, "match", match)
-			ForwardErrorToExternalSystem(err, errorContext, nil)
+			base.ForwardErrorToExternalSystem(err, errorContext, nil)
 			continue
 		}
 	}

@@ -1,4 +1,4 @@
-package dp
+package imports
 
 import (
 	"sync"
@@ -40,7 +40,7 @@ func ImportLeagueGroups(app core.App, client bsm.LeagueGroupClient, clubID *stri
 			club := &base.Club{}
 			club.SetProxyRecord(clubRecord)
 
-			errorContext := &ErrorContext{
+			errorContext := &base.ErrorContext{
 				Key: "local",
 				Values: map[string]any{
 					"club":   club.Name(),
@@ -51,7 +51,7 @@ func ImportLeagueGroups(app core.App, client bsm.LeagueGroupClient, clubID *stri
 			leagueGroups, err := client.FetchLeagueGroupsForSeason(club.BSMAPIKey(), selectedSeason)
 			if err != nil {
 				app.Logger().Error("Error fetching league groups", "error", err, "club", club.Name(), "season", selectedSeason)
-				ForwardErrorToExternalSystem(err, errorContext, nil)
+				base.ForwardErrorToExternalSystem(err, errorContext, nil)
 				return
 			}
 			err = createOrUpdateLeagueGroups(app, leagueGroups, club)
@@ -87,7 +87,7 @@ func createOrUpdateLeagueGroups(app core.App, leagueGroups []bsm.LeagueGroup, cl
 		setLeagueGroupRecordValues(record, leagueGroup, club)
 
 		if err := app.Save(record); err != nil {
-			errorContext := &ErrorContext{
+			errorContext := &base.ErrorContext{
 				Key: "local",
 				Values: map[string]any{
 					"leagueGroup": leagueGroup,
@@ -95,7 +95,7 @@ func createOrUpdateLeagueGroups(app core.App, leagueGroups []bsm.LeagueGroup, cl
 				},
 			}
 			app.Logger().Error("Persisting LeagueGroup record failed: ", "error", err, "leagueGroup", leagueGroup, "record", record)
-			ForwardErrorToExternalSystem(err, errorContext, nil)
+			base.ForwardErrorToExternalSystem(err, errorContext, nil)
 			return err
 		}
 	}
