@@ -21,7 +21,7 @@
 
   //@ts-expect-error - the final state is only set when clicking the button
   // it can safely be an empty string on object creation
-  const userParticipation: ParticipationsCreate = $derived(
+  let userParticipation: ParticipationsCreate = $derived(
     event?.userParticipation ?? {
       id: "",
       user: authRecord?.id,
@@ -54,8 +54,11 @@
     submitting = true;
 
     userParticipation.state = state;
-    await sendParticipationData(userParticipation); // contains its own catch block
+    const updatedParticipation = await sendParticipationData(userParticipation); // contains its own catch block
     await invalidate("event:list");
+
+    // ensure local state is not stale
+    userParticipation = updatedParticipation ?? userParticipation;
 
     submitting = false;
   }
