@@ -4,7 +4,7 @@
 ############################################
 
 # 1) UI build stage
-FROM node:24-alpine AS ui-builder
+FROM node:26-alpine AS ui-builder
 WORKDIR /app/ui
 
 ENV CI=true
@@ -35,7 +35,7 @@ RUN CGO_ENABLED=0 GOOS=linux go build -o diamondplanner
 
 
 # 3) Final runtime image
-FROM alpine:3.20
+FROM alpine:3
 WORKDIR /app
 
 RUN apk add --no-cache ca-certificates tzdata && update-ca-certificates

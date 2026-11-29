@@ -6,29 +6,54 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"time"
 
+	"ganigeorgiev.com/pocketbase/pocketbase"
+	"ganigeorgiev.com/pocketbase/pocketbase/apis"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/plugins/migratecmd"
+	"ganigeorgiev.com/pocketbase/pocketbase/tools/hook"
+	"ganigeorgiev.com/pocketbase/pocketbase/tools/osutils"
 	"git.berlinskylarks.de/tib-baseball/bsm-go"
+	"git.berlinskylarks.de/tib-baseball/skylarks-diamond-planner/dp/base"
+	"git.berlinskylarks.de/tib-baseball/skylarks-diamond-planner/dp/club"
+	"git.berlinskylarks.de/tib-baseball/skylarks-diamond-planner/dp/event"
+	"git.berlinskylarks.de/tib-baseball/skylarks-diamond-planner/dp/ical"
+	"git.berlinskylarks.de/tib-baseball/skylarks-diamond-planner/dp/imports"
+	"git.berlinskylarks.de/tib-baseball/skylarks-diamond-planner/dp/push"
+	"git.berlinskylarks.de/tib-baseball/skylarks-diamond-planner/dp/team"
+	"git.berlinskylarks.de/tib-baseball/skylarks-diamond-planner/dp/tools/store"
+	"git.berlinskylarks.de/tib-baseball/skylarks-diamond-planner/dp/user"
 	"github.com/SherClockHolmes/webpush-go"
-	"github.com/pocketbase/pocketbase"
-	"github.com/pocketbase/pocketbase/apis"
-	"github.com/pocketbase/pocketbase/core"
-	"github.com/pocketbase/pocketbase/plugins/migratecmd"
-	"github.com/pocketbase/pocketbase/tools/hook"
-	"github.com/pocketbase/pocketbase/tools/osutils"
+	"github.com/getsentry/sentry-go"
+	sentryhttp "github.com/getsentry/sentry-go/http"
 	"github.com/spf13/cobra"
 )
 
-type DiamondPlanner struct {
+const (
+	ContextDevelopment = "Development"
+	ContextStaging     = "Staging"
+	ContextProduction  = "Production"
+)
+
+// DiamondPlanner defines custom extensions to the Pocketbase app.
+type DiamondPlanner interface {
+	core.App
+}
+
+// BaseDiamondPlanner represents the main DiamondPlanner implementation.
+type BaseDiamondPlanner struct {
 	*pocketbase.PocketBase
 }
 
-func NewDiamondPlanner(client bsm.APIClient, pushService PushService) *DiamondPlanner {
-	dp := &DiamondPlanner{
-		pocketbase.New(),
+func NewDiamondPlanner(client bsm.APIClient, pushService push.PushService) (*BaseDiamondPlanner, error) {
+	dp := &BaseDiamondPlanner{
+		PocketBase: pocketbase.New(),
 	}
 
-	if os.Getenv("APPLICATION_SECRET") == "" {
-		log.Fatal("APPLICATION_SECRET not set, error loading environment variables")
+	err := ValidateEnvironment(requiredEnvVars, false)
+	if err != nil {
+		return dp, err
 	}
 
 	if osutils.IsProbablyGoRun() {
@@ -49,7 +74,7 @@ func NewDiamondPlanner(client bsm.APIClient, pushService PushService) *DiamondPl
 		Use: "import:games",
 		Run: func(cmd *cobra.Command, args []string) {
 			// app is a pointer here because commands only work after app.Start()
-			gamesImportService := GameImportService{App: *dp}
+			gamesImportService := imports.GameImportService{App: *dp}
 			gamesImportService.ImportGames()
 		},
 	})
@@ -57,7 +82,7 @@ func NewDiamondPlanner(client bsm.APIClient, pushService PushService) *DiamondPl
 	dp.RootCmd.AddCommand(&cobra.Command{
 		Use: "import:leagues",
 		Run: func(cmd *cobra.Command, args []string) {
-			err := ImportLeagueGroups(dp, client, nil, nil)
+			err := imports.ImportLeagueGroups(dp, client, nil, nil)
 			if err != nil {
 				log.Print("Error while running LeagueGroupImport: " + err.Error())
 			}
@@ -75,15 +100,20 @@ func NewDiamondPlanner(client bsm.APIClient, pushService PushService) *DiamondPl
 		},
 	})
 
-	return dp
+	return dp, nil
 }
 
-func BindDPHooks(app core.App, client bsm.APIClient, pushService PushService) {
+// BindDPHooks registers all app Pocketbase extensions:
+//
+// - serves UI from `pb_public`
+// - registers event hooks fro Pocketbase internal operations
+// - registers custom routes and middlewares
+func BindDPHooks(app core.App, client bsm.APIClient, pushService push.PushService) {
 
 	//------------------- Hooks -------------------------//
 
-	app.OnRecordAuthRequest(UserCollection).BindFunc(func(e *core.RecordAuthRequestEvent) error {
-		err := SetLastLogin(e.App, e.Record)
+	app.OnRecordAuthRequest(base.UserCollection).BindFunc(func(e *core.RecordAuthRequestEvent) error {
+		err := user.SetLastLogin(e.App, e.Record)
 		if err != nil {
 			app.Logger().Error(
 				"Error upon setting auth record last login field",
@@ -93,56 +123,56 @@ func BindDPHooks(app core.App, client bsm.APIClient, pushService PushService) {
 		return e.Next()
 	})
 
-	app.OnRecordAuthWithOAuth2Request(UserCollection).BindFunc(OAuthUpdateUserData)
+	app.OnRecordAuthWithOAuth2Request(base.UserCollection).BindFunc(user.OAuthUpdateUserData)
 
-	app.OnRecordCreateRequest(UserCollection).BindFunc(ValidateSignupKey)
+	app.OnRecordCreateRequest(base.UserCollection).BindFunc(user.ValidateSignupKey)
 
-	app.OnRecordAfterCreateSuccess(UserCollection).BindFunc(func(e *core.RecordEvent) error {
-		return NotifyAdminsUserCreation(e, pushService)
+	app.OnRecordAfterCreateSuccess(base.UserCollection).BindFunc(func(e *core.RecordEvent) error {
+		return user.NotifyAdminsUserCreation(e, pushService)
 	})
 
-	app.OnRecordEnrich(UserCollection).BindFunc(AddUserICalLink)
+	app.OnRecordEnrich(base.UserCollection).BindFunc(ical.AddUserICalLink)
 
-	app.OnRecordUpdateExecute(UserCollection).BindFunc(SetDisplayName)
+	app.OnRecordUpdateExecute(base.UserCollection).BindFunc(user.SetDisplayName)
 
-	app.OnRecordsListRequest(LeagueGroupsCollection).BindFunc(func(event *core.RecordsListRequestEvent) error {
-		return TriggerLeagueImport(event.App, client, event)
+	app.OnRecordsListRequest(base.LeagueGroupsCollection).BindFunc(func(event *core.RecordsListRequestEvent) error {
+		return imports.TriggerLeagueImport(event.App, client, event)
 	})
 
-	app.OnRecordCreateRequest(EventsCollection).BindFunc(ValidateEventTimes)
+	app.OnRecordCreateRequest(base.EventsCollection).BindFunc(event.ValidateEventTimes)
 
-	app.OnRecordUpdateRequest(EventsCollection).BindFunc(ValidateEventTimes)
+	app.OnRecordUpdateRequest(base.EventsCollection).BindFunc(event.ValidateEventTimes)
 
-	app.OnRecordValidate(EventsCollection).BindFunc(ValidateEvent)
+	app.OnRecordValidate(base.EventsCollection).BindFunc(event.ValidateEvent)
 
-	app.OnRecordEnrich(EventsCollection).BindFunc(func(event *core.RecordEnrichEvent) error {
-		return AddEventParticipationData(event.App, event)
+	app.OnRecordEnrich(base.EventsCollection).BindFunc(func(e *core.RecordEnrichEvent) error {
+		return event.AddEventParticipationData(e.App, e)
 	})
 
-	app.OnRecordEnrich(EventSeriesCollection).BindFunc(AddSeriesState)
+	app.OnRecordEnrich(base.EventSeriesCollection).BindFunc(event.AddSeriesState)
 
-	app.OnRecordEnrich(ServiceEntryCollection).BindFunc(HideCommunityServiceAdminFields)
+	app.OnRecordEnrich(base.ServiceEntryCollection).BindFunc(club.HideCommunityServiceAdminFields)
 
-	app.OnRecordCreateRequest(EventSeriesCollection).BindFunc(func(e *core.RecordRequestEvent) error {
-		return CreateOrUpdateEventsForSeries(e, CreateEventSeriesMode)
+	app.OnRecordCreateRequest(base.EventSeriesCollection).BindFunc(func(e *core.RecordRequestEvent) error {
+		return event.CreateOrUpdateEventsForSeries(e, event.CreateEventSeriesMode)
 	})
 
-	app.OnRecordUpdateRequest(EventSeriesCollection).BindFunc(func(e *core.RecordRequestEvent) error {
-		return CreateOrUpdateEventsForSeries(e, UpdateEventSeriesMode)
+	app.OnRecordUpdateRequest(base.EventSeriesCollection).BindFunc(func(e *core.RecordRequestEvent) error {
+		return event.CreateOrUpdateEventsForSeries(e, event.UpdateEventSeriesMode)
 	})
 
-	app.OnRecordDelete(EventSeriesCollection).BindFunc(DeleteEventsForSeries)
+	app.OnRecordDelete(base.EventSeriesCollection).BindFunc(event.DeleteEventsForSeries)
 
-	app.OnRecordEnrich(TeamsCollection).BindFunc(HideTeamSignupKey)
+	app.OnRecordEnrich(base.TeamsCollection).BindFunc(team.HideTeamSignupKey)
 
 	//------------------- Hooks - Web Push -------------------------//
 
-	app.OnRecordAfterCreateSuccess(AnnouncementsCollection).BindFunc(func(e *core.RecordEvent) error {
-		return NotifyNewAnnouncement(e, pushService)
+	app.OnRecordAfterCreateSuccess(base.AnnouncementsCollection).BindFunc(func(e *core.RecordEvent) error {
+		return club.NotifyNewAnnouncement(e, pushService)
 	})
 
-	app.OnRecordAfterCreateSuccess(EventsCollection).BindFunc(func(e *core.RecordEvent) error {
-		return NotifyNewEvent(e, pushService)
+	app.OnRecordAfterCreateSuccess(base.EventsCollection).BindFunc(func(e *core.RecordEvent) error {
+		return event.NotifyNewEvent(e, pushService)
 	})
 
 	//------------------- Serve static dir -------------------------//
@@ -176,14 +206,14 @@ func BindDPHooks(app core.App, client bsm.APIClient, pushService PushService) {
 	})
 
 	app.OnServe().BindFunc(func(se *core.ServeEvent) error {
-		se.Router.POST("/api/import/{club}/leagues", StartLeagueGroupsImport(app, client))
+		se.Router.POST("/api/import/{club}/leagues", imports.StartLeagueGroupsImport(app, client))
 
 		return se.Next()
 	})
 
 	app.OnServe().BindFunc(func(se *core.ServeEvent) error {
 		se.Router.GET("/api/stats/{user}",
-			GetUserStats()).
+			user.GetUserStats()).
 			Bind(apis.RequireAuth())
 
 		return se.Next()
@@ -191,7 +221,7 @@ func BindDPHooks(app core.App, client bsm.APIClient, pushService PushService) {
 
 	app.OnServe().BindFunc(func(se *core.ServeEvent) error {
 		se.Router.GET("/api/communityservice/{user}/{season}",
-			GetUserCommunityService()).
+			club.GetUserCommunityService()).
 			Bind(apis.RequireAuth())
 
 		return se.Next()
@@ -200,7 +230,7 @@ func BindDPHooks(app core.App, client bsm.APIClient, pushService PushService) {
 	app.OnServe().BindFunc(func(se *core.ServeEvent) error {
 		icalGroup := se.Router.Group("/api/dp/ical")
 
-		icalGroup.GET("/{user}/{hash}/calendar.ics", getUserCalendar(se.App))
+		icalGroup.GET("/{user}/{hash}/calendar.ics", ical.GetUserCalendar(se.App))
 
 		return se.Next()
 	})
@@ -211,8 +241,8 @@ func BindDPHooks(app core.App, client bsm.APIClient, pushService PushService) {
 		teamsGroup.Bind(apis.RequireAuth())
 		individualTeamGroup := teamsGroup.Group("/{team}")
 
-		individualTeamGroup.GET("/gamecount", GetGamesCount(app))
-		individualTeamGroup.POST("/join", JoinTeam(app))
+		individualTeamGroup.GET("/gamecount", team.GetGamesCount(app))
+		individualTeamGroup.POST("/join", team.JoinTeam(app))
 
 		return se.Next()
 	})
@@ -220,9 +250,9 @@ func BindDPHooks(app core.App, client bsm.APIClient, pushService PushService) {
 	app.OnServe().BindFunc(func(se *core.ServeEvent) error {
 		clubAdminGroup := se.Router.Group("/api/clubs/{club}/admin")
 
-		clubAdminGroup.Bind(RequireClubAdminAccess())
-		clubAdminGroup.GET("/communityservice", GetClubCommunityService())
-		clubAdminGroup.GET("/practices", HandleClubPractices())
+		clubAdminGroup.Bind(club.RequireClubAdminAccess())
+		clubAdminGroup.GET("/communityservice", club.GetClubCommunityService())
+		clubAdminGroup.GET("/practices", club.HandleClubPractices())
 		return se.Next()
 	})
 
@@ -230,9 +260,9 @@ func BindDPHooks(app core.App, client bsm.APIClient, pushService PushService) {
 		pushGroup := se.Router.Group("/api/webpush")
 		pushGroup.Bind(apis.RequireAuth())
 
-		pushGroup.POST("/{user}/notify-me", notifyWithTestPushMessage(pushService, app))
+		pushGroup.POST("/{user}/notify-me", push.NotifyWithTestPushMessage(pushService, app))
 
-		pushGroup.DELETE("/unsubscribe", deletePushSubscription(app))
+		pushGroup.DELETE("/unsubscribe", push.DeleteSubscription(app))
 
 		return se.Next()
 	})
@@ -241,15 +271,57 @@ func BindDPHooks(app core.App, client bsm.APIClient, pushService PushService) {
 
 	if os.Getenv("APPLICATION_CONTEXT") != "Development" {
 		app.Cron().MustAdd("LeagueGroupImport", "0 * * * *", func() {
-			err := ImportLeagueGroups(app, client, nil, nil)
+			err := imports.ImportLeagueGroups(app, client, nil, nil)
 			if err != nil {
 				app.Logger().Error("Error while running cronjob LeagueGroupImport: " + err.Error())
 			}
 		})
 
 		app.Cron().MustAdd("GamesImport", "0 * * * *", func() {
-			gamesImportService := GameImportService{App: app}
+			gamesImportService := imports.GameImportService{App: app}
 			gamesImportService.ImportGames()
 		})
 	}
+}
+
+// SetupSentry performs required scaffolding for the Sentry SDK.
+//
+// If the key `SENTRY_DSN` is not found in the environment, setup is skipped.
+//
+// The resulting sentry state is written to the app store with key `FlagSentryEnabled`
+func SetupSentry(app DiamondPlanner) {
+	applicationContext := os.Getenv("APPLICATION_CONTEXT")
+	isDevelopment := applicationContext == ContextDevelopment
+
+	sentryDSN, dsnIsSet := os.LookupEnv("SENTRY_DSN")
+
+	if !dsnIsSet {
+		app.Logger().Info("Sentry DSN is not set, skipping Sentry init", "DSN", sentryDSN)
+		return
+	}
+
+	err := sentry.Init(sentry.ClientOptions{
+		Dsn:                  sentryDSN,
+		Debug:                isDevelopment,
+		SendDefaultPII:       false,
+		DisableClientReports: true,
+		Environment:          applicationContext,
+		TracesSampleRate:     0.0,
+	})
+	if err != nil {
+		log.Fatalf("sentry.Init: %s", err)
+	}
+	defer sentry.Flush(2 * time.Second)
+
+	sentryMiddleware := sentryhttp.New(sentryhttp.Options{
+		Repanic: true,
+	})
+
+	app.OnServe().BindFunc(func(se *core.ServeEvent) error {
+		se.Router.BindFunc(apis.WrapStdMiddleware(sentryMiddleware.Handle))
+
+		return se.Next()
+	})
+	app.Logger().Info("Sentry Middleware set up", "DSN", sentryDSN)
+	app.Store().Set(string(store.FlagSentryEnabled), true)
 }
