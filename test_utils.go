@@ -4,9 +4,11 @@ import (
 	"os"
 	"testing"
 
+	"ganigeorgiev.com/pocketbase/pocketbase/tests"
 	"git.berlinskylarks.de/tib-baseball/bsm-go"
 	"git.berlinskylarks.de/tib-baseball/skylarks-diamond-planner/dp"
-	"github.com/pocketbase/pocketbase/tests"
+	"git.berlinskylarks.de/tib-baseball/skylarks-diamond-planner/dp/push"
+	"git.berlinskylarks.de/tib-baseball/skylarks-diamond-planner/internal/tib"
 )
 
 const (
@@ -44,11 +46,11 @@ func setupTestApp(t testing.TB) *tests.TestApp {
 	if mockClient.BaseAPIURL == "" {
 		t.Fatal("BSM_API_URL not set, aborting")
 	}
-	pushService := dp.NewPushService()
+	pushService := push.NewPushService()
 
 	// no need to clean up since scenario.Test() will do that for us
 	dp.BindDPHooks(testApp, mockClient, pushService)
-	BindTiBHooks(testApp)
+	tib.BindTiBHooks(testApp)
 
 	return testApp
 }

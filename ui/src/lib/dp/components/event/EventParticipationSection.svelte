@@ -21,11 +21,11 @@
 
   //@ts-expect-error - the final state is only set when clicking the button
   // it can safely be an empty string on object creation
-  const userParticipation: ParticipationsCreate = $derived(
-    event.userParticipation ?? {
+  let userParticipation: ParticipationsCreate = $derived(
+    event?.userParticipation ?? {
       id: "",
       user: authRecord?.id,
-      event: event.id,
+      event: event?.id,
       state: "",
       comment: "",
     },
@@ -36,6 +36,13 @@
     event.guests === "" ? 0 : event.guests.split(",").length,
   );
 
+  const fullInCount = $derived(
+    (event.participations.in.length ?? 0) + guestCount,
+  );
+
+  const maybeCount = $derived(event.participations.maybe.length ?? 0);
+  const outCount = $derived(event.participations.out.length ?? 0);
+
   let submitting = $state(false);
 
   async function updateParticipationStatus(
@@ -45,13 +52,15 @@
       return;
     }
     submitting = true;
-    try {
-      userParticipation.state = state;
-      await sendParticipationData(userParticipation);
-      await invalidate("event:list");
-    } finally {
-      submitting = false;
-    }
+
+    userParticipation.state = state;
+    const updatedParticipation = await sendParticipationData(userParticipation); // contains its own catch block
+    await invalidate("event:list");
+
+    // ensure local state is not stale
+    userParticipation = updatedParticipation ?? userParticipation;
+
+    submitting = false;
   }
 </script>
 
@@ -65,12 +74,12 @@
     title="set your participation to 'in' for this event"
   >
     <span aria-hidden="true"><Check size="14" /></span>
-    <span class="sr-only"
-      >set your participation to "in" for "{event.title}"</span
-    >
-    <span aria-hidden="true"
-      >{(event.participations.in.length ?? 0) + guestCount}</span
-    >
+    <span class="sr-only">
+      set your participation to "in" for "{event.title}"
+    </span>
+    <span aria-hidden="true">
+      {fullInCount}
+    </span>
   </button>
 
   <button
@@ -82,10 +91,10 @@
     title="set your participation to 'maybe' for this event"
   >
     <span aria-hidden="true"><CircleQuestionMark size="14" /></span>
-    <span class="sr-only"
-      >set your participation to "maybe" for "{event.title}"</span
-    >
-    <span aria-hidden="true">{event.participations.maybe.length ?? 0}</span>
+    <span class="sr-only">
+      set your participation to "maybe" for "{event.title}"
+    </span>
+    <span aria-hidden="true">{maybeCount}</span>
   </button>
 
   <button
@@ -97,10 +106,10 @@
     title="set your participation to 'out' for this event"
   >
     <span aria-hidden="true"><X size="14" /></span>
-    <span class="sr-only"
-      >set your participation to "out" for "{event.title}"</span
-    >
-    <span aria-hidden="true">{event.participations.out.length ?? 0} </span>
+    <span class="sr-only">
+      set your participation to "out" for "{event.title}"
+    </span>
+    <span aria-hidden="true">{outCount}</span>
   </button>
 </section>
 
