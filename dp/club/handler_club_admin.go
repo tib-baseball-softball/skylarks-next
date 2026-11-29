@@ -102,7 +102,7 @@ func handleClubPractices(e *core.RequestEvent) error {
 
 	seriesRecords, err := e.App.FindRecordsByFilter(
 		base.EventSeriesCollection,
-		"series_start <= @now && series_end >= @now && team.club.id = {:clubID}",
+		"series_start <= @monthEnd && series_end >= @now && team.club.id = {:clubID}",
 		"+series_start",
 		0,
 		0,
