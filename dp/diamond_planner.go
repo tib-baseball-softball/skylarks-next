@@ -16,6 +16,7 @@ import (
 	"ganigeorgiev.com/pocketbase/pocketbase/tools/osutils"
 	"git.berlinskylarks.de/tib-baseball/bsm-go"
 	"git.berlinskylarks.de/tib-baseball/skylarks-diamond-planner/dp/base"
+	"git.berlinskylarks.de/tib-baseball/skylarks-diamond-planner/dp/club"
 	"git.berlinskylarks.de/tib-baseball/skylarks-diamond-planner/dp/event"
 	"git.berlinskylarks.de/tib-baseball/skylarks-diamond-planner/dp/ical"
 	"git.berlinskylarks.de/tib-baseball/skylarks-diamond-planner/dp/imports"
@@ -144,7 +145,7 @@ func BindDPHooks(app core.App, client bsm.APIClient, pushService push.PushServic
 
 	app.OnRecordEnrich(base.EventSeriesCollection).BindFunc(event.AddSeriesState)
 
-	app.OnRecordEnrich(base.ServiceEntryCollection).BindFunc(HideCommunityServiceAdminFields)
+	app.OnRecordEnrich(base.ServiceEntryCollection).BindFunc(club.HideCommunityServiceAdminFields)
 
 	app.OnRecordCreateRequest(base.EventSeriesCollection).BindFunc(func(e *core.RecordRequestEvent) error {
 		return event.CreateOrUpdateEventsForSeries(e, event.CreateEventSeriesMode)
@@ -214,7 +215,7 @@ func BindDPHooks(app core.App, client bsm.APIClient, pushService push.PushServic
 
 	app.OnServe().BindFunc(func(se *core.ServeEvent) error {
 		se.Router.GET("/api/communityservice/{user}/{season}",
-			GetUserCommunityService()).
+			club.GetUserCommunityService()).
 			Bind(apis.RequireAuth())
 
 		return se.Next()
@@ -243,9 +244,9 @@ func BindDPHooks(app core.App, client bsm.APIClient, pushService push.PushServic
 	app.OnServe().BindFunc(func(se *core.ServeEvent) error {
 		clubAdminGroup := se.Router.Group("/api/clubs/{club}/admin")
 
-		clubAdminGroup.Bind(RequireClubAdminAccess())
-		clubAdminGroup.GET("/communityservice", GetClubCommunityService())
-		clubAdminGroup.GET("/practices", HandleClubPractices())
+		clubAdminGroup.Bind(club.RequireClubAdminAccess())
+		clubAdminGroup.GET("/communityservice", club.GetClubCommunityService())
+		clubAdminGroup.GET("/practices", club.HandleClubPractices())
 		return se.Next()
 	})
 
