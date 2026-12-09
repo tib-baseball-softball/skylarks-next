@@ -10,8 +10,29 @@
     end: number;
   }
 
+  interface Props {
+    /** Provide a data set of color stops and labels. */
+    stops?: ConicStop[];
+    /** Enable a contextual legend. */
+    legend?: boolean;
+    /** When enabled, the conic gradient will spin. */
+    spin?: boolean;
+    /** Set the conic gradient size (CSS length), defaults to 6rem. */
+    size?: string;
+    /** Style the legend hover effect. */
+    hover?: string;
+    /** Set the number of digits on the legend values. */
+    digits?: number;
+    /** Style the caption region above the gradient. */
+    regionCaption?: string;
+    /** Style the conic gradient region. */
+    regionCone?: string;
+    /** Style the legend region below the gradient. */
+    regionLegend?: string;
+  }
+
   const {
-    stops = [{color: "neutral", start: 0, end: 100}],
+    stops = [{ color: "neutral", start: 0, end: 100 }],
     legend = false,
     spin = false,
     size = "6rem",
@@ -20,26 +41,7 @@
     regionCaption = "",
     regionCone = "",
     regionLegend = "",
-  } = $props<{
-    /** Provide a data set of color stops and labels. */
-    stops?: ConicStop[]
-    /** Enable a contextual legend. */
-    legend?: boolean
-    /** When enabled, the conic gradient will spin. */
-    spin?: boolean
-    /** Set the conic gradient size (CSS length), defaults to 6rem. */
-    size?: string
-    /** Style the legend hover effect. */
-    hover?: string
-    /** Set the number of digits on the legend values. */
-    digits?: number
-    /** Style the caption region above the gradient. */
-    regionCaption?: string
-    /** Style the conic gradient region. */
-    regionCone?: string
-    /** Style the legend region below the gradient. */
-    regionLegend?: string
-  }>();
+  }: Props = $props();
 
   // Local variables
   let cone: string = $state("");
@@ -54,7 +56,9 @@
 
   // Generate Conic Gradient style
   function genConicGradient(): void {
-    let d: any = stops?.map((v: ConicStop) => `${v.color} ${v.start}% ${v.end}%`);
+    let d: any = stops?.map(
+      (v: ConicStop) => `${v.color} ${v.start}% ${v.end}%`,
+    );
     cone = `conic-gradient(${d.join(", ")})`;
   }
 
@@ -90,12 +94,17 @@
   <figcaption class="conic-caption {classesCaption}"></figcaption>
   <!-- Conic Gradient -->
   {#if cone}
-    <div class="conic-cone {classesCone}" class:animate-spin={spin} style:background={cone} style:width={size}></div>
+    <div
+      class="conic-cone {classesCone}"
+      class:animate-spin={spin}
+      style:background={cone}
+      style:width={size}
+    ></div>
   {/if}
   <!-- Legend -->
   {#if legend && generatedLegendList}
     <ul class="conic-list list {classesLegend}">
-      {#each generatedLegendList as {color, label, value}}
+      {#each generatedLegendList as { color, label, value }}
         <li class="conic-item {hover}">
           <span class="conic-swatch {cSwatch}" style:background={color}></span>
           <span class="conic-label">{label}</span>
