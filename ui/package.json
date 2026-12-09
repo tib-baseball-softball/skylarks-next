@@ -38,7 +38,7 @@
     "clsx": "^2.1.1",
     "leaflet": "^1.9.4",
     "maerkchen": "^1.1.1",
-    "pocketbase": "^0.26.9",
+    "pocketbase": "^0.29.0",
     "svelte": "^5.60.2",
     "svelte-check": "^4.7.9",
     "svelte-persisted-state": "^1.4.1",
