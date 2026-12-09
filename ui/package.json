@@ -15,13 +15,9 @@
     "generate:types": "dotenvx run -- typed-pocketbase -d src/lib/dp/types",
     "test:e2e": "dotenvx run -- playwright test",
     "test:ui": "dotenvx run -- playwright test --ui",
-    "test:unit": "dotenvx run -- vitest",
-    "format": "biome format --write",
-    "lint": "biome lint --write",
-    "check": "biome check --write"
+    "test:unit": "dotenvx run -- vitest"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.4.12",
     "@dotenvx/dotenvx": "^1.75.1",
     "@lucide/svelte": "^1.88.0",
     "@playwright/test": "^1.65.2",
